@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: data-service
-          image: cassandraviolette/defect-data-service:v1
+          image: cassandraviolette/defect-data-service:v2
           ports:
             - containerPort: 5002
           envFrom:

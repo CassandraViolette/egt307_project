@@ -68,6 +68,10 @@ Response 200:
 
 ## 3. Data service (internal, called by Gateway)
 
+### GET /blocks?town=
+List HDB blocks (town filter optional). Used by the Dashboard for block selection.
+Response 200: `[{"block": "528", "street": "JURONG WEST ST 52", "town": "Jurong West", "year_completed": 1984, "lat": 1.35, "lon": 103.72}]`
+
 ### POST /records
 Request (JSON): `block, street, location_note, defect_type, confidence, priority`
 Response 201: saved record (with id, status "open", created_at, lat, lon)

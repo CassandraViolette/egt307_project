@@ -134,5 +134,24 @@ def heatmap():
         conn.close()
     return jsonify(rows)
 
+@app.get("/blocks")
+def list_blocks():
+    sql = "SELECT block, street, town, year_completed, lat, lon FROM blocks"
+    params = []
+    town = request.args.get("town")
+    if town:
+        sql += " WHERE town = %s"
+        params.append(town)
+    sql += " ORDER BY town, street, block"
+
+    conn = get_conn()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(sql, params)
+            rows = cur.fetchall()
+    finally:
+        conn.close()
+    return jsonify(rows)
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5002, debug=os.getenv("FLASK_DEBUG") == "1")
