@@ -43,8 +43,10 @@ docs/        API contract, diagrams, notes
 ```
 
 ## Dataset
-BD3 Building Defects Detection Dataset (Kottari & Arjunan, 2024), from Kaggle.
-See [data/README.md](data/README.md) for source, classes and licence.
+- **Defect images:** BD3 Building Defects Detection Dataset (Kottari & Arjunan, 2024),
+  from Kaggle. See [data/README.md](data/README.md) for source, classes and licence.
+- **HDB blocks:** 302 residential blocks in Ang Mo Kio, Jurong West and Tampines,
+  from HDB Property Information (data.gov.sg). Coordinates from OneMap (SLA).
 
 ## How to run
 
@@ -52,7 +54,60 @@ See [data/README.md](data/README.md) for source, classes and licence.
 See the README in each service folder.
 
 ### Kubernetes (Minikube)
-TODO — steps will be added once all manifests are in `k8s/`.
+
+**Requirements:** Docker Desktop, Minikube, kubectl
+
+```powershell
+# 1. Start the cluster
+minikube start --driver=docker
+
+# 2. Deploy everything (run from the repo root)
+kubectl apply -f k8s/
+
+# 3. Wait until all pods show Running and 1/1
+kubectl get pods -w
+
+# 4. Open a tunnel to the data service (keep this terminal open)
+kubectl port-forward svc/data-svc 5002:5002
+
+# 5. Test (in a second terminal)
+Invoke-RestMethod http://localhost:5002/health
+```
+
+**What's in `k8s/`:**
+| File | Kind | Purpose |
+|---|---|---|
+| `db-secret.yaml` | Secret | Database password |
+| `db-config.yaml` | ConfigMap | Database host, port, name, user |
+| `db-init.yaml` | ConfigMap | Table schema and HDB block data (from `database/*.sql`) |
+| `postgres-pvc.yaml` | PersistentVolumeClaim | Keeps database data when the pod restarts |
+| `postgres.yaml` | Deployment + Service | PostgreSQL (1 replica, `postgres-svc`) |
+| `data-service.yaml` | Deployment + Service | Data service (2 replicas, `data-svc`, health probes) |
+
+TODO: gateway, inference and dashboard manifests.
+
+**Scaling:**
+```powershell
+kubectl scale deployment data-service --replicas=4
+```
+
+**Reset the database** (needed after changing `init.sql` or `seed.sql`):
+```powershell
+kubectl create configmap db-init --from-file=01_init.sql=database/init.sql --from-file=02_seed.sql=database/seed.sql --dry-run=client -o yaml > k8s/db-init.yaml
+kubectl delete -f k8s/postgres.yaml
+kubectl delete pvc postgres-pvc
+kubectl apply -f k8s/
+```
+
+**Stop:** `minikube stop` (data is kept) · **Remove everything:** `kubectl delete -f k8s/`
+
+**Scalability and fault tolerance:**
+- The data service runs 2 replicas behind one Service. If one pod fails, the
+  other keeps serving and Kubernetes replaces the failed pod automatically.
+- Readiness and liveness probes on `/health` stop traffic to unready pods and
+  restart frozen ones.
+- PostgreSQL stores data on a PersistentVolumeClaim, so data survives pod restarts.
+- Settings and passwords live in a ConfigMap and Secret, not in code.
 
 ## Known issues and limitations
 - Training photos are not from Singapore HDB blocks, so accuracy on real HDB

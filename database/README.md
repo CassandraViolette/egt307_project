@@ -52,7 +52,7 @@ docker run -d --name defect-db --network defect-net `
 # 3. Data service
 docker run -d --name data-svc --network defect-net `
   -e DB_HOST=defect-db -p 5002:5002 `
-  yourdockerhubname/defect-data-service:v1
+  cassandraviolette/defect-data-service:v1
 
 # 4. Test
 Invoke-RestMethod http://localhost:5002/health
@@ -72,4 +72,6 @@ Needs PostgreSQL running on localhost:5432 (step 2 above, with `-p 5432:5432`).
 ## Notes
 - `init.sql` only runs on an empty database. After changing it, remove the
   container with `docker rm -f -v defect-db` and start it again.
-- Coordinates (lat/lon) for blocks are not filled in yet — TODO.
+- Block data: HDB Property Information (data.gov.sg, Singapore Open Data Licence).
+  Coordinates from OneMap (Singapore Land Authority). Regenerate with
+  `python scripts/build_blocks_seed.py` (needs ONEMAP_EMAIL and ONEMAP_PASSWORD set).
