@@ -88,6 +88,51 @@ def list_records():
 
     return jsonify([to_json(r) for r in rows])
 
+@app.patch("/records/<int:record_id>")
+def update_record(record_id):
+    data = request.get_json(silent=True) or {}
+    status = data.get("status")
+    if status not in ("open", "fixed"):
+        return jsonify(error="status must be 'open' or 'fixed'"), 400
+
+    conn = get_conn()
+    try:
+        with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """UPDATE reports
+                   SET status = %s,
+                       fixed_at = CASE WHEN %s = 'fixed' THEN NOW() ELSE NULL END
+                   WHERE id = %s
+                   RETURNING *""",
+                (status, status, record_id),
+            )
+            row = cur.fetchone()
+    finally:
+        conn.close()
+
+    if row is None:
+        return jsonify(error="record not found"), 404
+    return jsonify(to_json(row))
+
+@app.get("/records/heatmap")
+def heatmap():
+    conn = get_conn()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """SELECT b.block, b.street, b.town, b.lat, b.lon,
+                          COUNT(r.id) AS total,
+                          COUNT(r.id) FILTER (WHERE r.priority = 'urgent') AS urgent
+                   FROM blocks b
+                   JOIN reports r ON r.block = b.block AND r.street = b.street
+                   WHERE r.status = 'open'
+                   GROUP BY b.block, b.street, b.town, b.lat, b.lon
+                   ORDER BY urgent DESC, total DESC"""
+            )
+            rows = cur.fetchall()
+    finally:
+        conn.close()
+    return jsonify(rows)
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5002, debug=True)
+    app.run(host="0.0.0.0", port=5002, debug=os.getenv("FLASK_DEBUG") == "1")
